@@ -15,17 +15,24 @@ import '../../styles/article.scss';
 import { formatDateTime } from '../../utils/date';
 
 const { post } = Astro.props;
-const { Content, headings } = await render(post);
+const { Content } = await render(post);
 ---
 
-<BaseLayout class="article" title={post.data.title + " | yoshino-nya"}>
-    <article>
-        <h1>
-            {post.data.title}
-        </h1>
-        <p>
-            {formatDateTime(post.data.date)}
-        </p>
-        <Content />
-    </article>
+<BaseLayout title={`${post.data.title} | yoshino-nya`} description={post.data.title}>
+    <main class="article-page">
+        <article>
+            <header class="article-header">
+                <a class="back-link" href="/archive">博客归档</a>
+                <h1>{post.data.title}</h1>
+                <div class="article-meta">
+                    <time datetime={post.data.date.toISOString()}>
+                        {formatDateTime(post.data.date)}
+                    </time>
+                </div>
+            </header>
+            <div class="article-content">
+                <Content />
+            </div>
+        </article>
+    </main>
 </BaseLayout>
