@@ -15,14 +15,14 @@ import '../../styles/article.scss';
 import { formatDateTime } from '../../utils/date';
 
 const { post } = Astro.props;
-const { Content } = await render(post);
+const { Content, headings } = await render(post);
+const tocHeadings = headings.filter(({ depth }) => depth > 1);
 ---
 
 <BaseLayout title={`${post.data.title} | yoshino-nya`} description={post.data.title}>
     <main class="article-page">
         <article>
             <header class="article-header">
-                <a class="back-link" href="/archive">博客归档</a>
                 <h1>{post.data.title}</h1>
                 <div class="article-meta">
                     <time datetime={post.data.date.toISOString()}>
@@ -30,6 +30,20 @@ const { Content } = await render(post);
                     </time>
                 </div>
             </header>
+            {tocHeadings.length > 0 && (
+                <nav class="article-toc" aria-label="文章目录">
+                    <details open>
+                        <summary>文章目录</summary>
+                        <ol>
+                            {tocHeadings.map((heading) => (
+                                <li class={`depth-${heading.depth}`}>
+                                    <a href={`#${heading.slug}`}>{heading.text}</a>
+                                </li>
+                            ))}
+                        </ol>
+                    </details>
+                </nav>
+            )}
             <div class="article-content">
                 <Content />
             </div>
