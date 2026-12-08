@@ -1,0 +1,344 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../Layouts/BaseLayout.astro';
+
+const posts = (await getCollection('blog')).sort(
+    (a, b) => b.data.date.getTime() - a.data.date.getTime(),
+);
+
+const dateKey = (date: Date) => date.toISOString().slice(0, 10);
+const postsByDate = new Map<string, typeof posts>();
+
+for (const post of posts) {
+    const key = dateKey(post.data.date);
+    const sameDayPosts = postsByDate.get(key) ?? [];
+    sameDayPosts.push(post);
+    postsByDate.set(key, sameDayPosts);
+}
+
+const years = [...new Set(posts.map((post) => post.data.date.getUTCFullYear()))]
+    .sort((a, b) => b - a)
+    .map((year) => {
+        const firstWeekday = new Date(Date.UTC(year, 0, 1)).getUTCDay();
+        const daysInYear =
+            (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) /
+            (24 * 60 * 60 * 1000);
+        const days = Array.from({ length: daysInYear }, (_, index) => {
+            const date = new Date(Date.UTC(year, 0, index + 1));
+            const key = dateKey(date);
+            const count = postsByDate.get(key)?.length ?? 0;
+
+            return {
+                key,
+                count,
+                column: Math.floor((index + firstWeekday) / 7) + 1,
+                row: date.getUTCDay() + 1,
+                level: Math.min(count, 4),
+            };
+        });
+        const weeks = Math.ceil((firstWeekday + daysInYear) / 7);
+        const months = Array.from({ length: 12 }, (_, month) => {
+            const monthStart = new Date(Date.UTC(year, month, 1));
+            const dayIndex =
+                (monthStart.getTime() - Date.UTC(year, 0, 1)) /
+                (24 * 60 * 60 * 1000);
+
+            return {
+                label: `${month + 1}月`,
+                column: Math.floor((dayIndex + firstWeekday) / 7) + 1,
+            };
+        });
+        const yearPosts = posts.filter(
+            (post) => post.data.date.getUTCFullYear() === year,
+        );
+        const groupedMonths = Array.from({ length: 12 }, (_, month) => {
+            const monthPosts = yearPosts.filter(
+                (post) => post.data.date.getUTCMonth() === month,
+            );
+            const dates = [...new Set(monthPosts.map((post) => dateKey(post.data.date)))];
+
+            return {
+                label: `${month + 1}月`,
+                days: dates.map((key) => ({
+                    key,
+                    posts: postsByDate.get(key) ?? [],
+                })),
+            };
+        }).filter((month) => month.days.length > 0);
+
+        return {
+            year,
+            total: yearPosts.length,
+            days,
+            weeks,
+            months,
+            groupedMonths,
+        };
+    });
+---
+
+<BaseLayout title="归档 | yoshino-nya">
+    <main class="archive-page">
+        <h1>博客归档</h1>
+        <p class="intro">按年份查看更新记录，点击有文章的日期可跳转到对应内容。</p>
+
+        <section class="heatmaps" aria-label="博客更新热力图">
+            {
+                years.map((year) => (
+                    <section class="year-heatmap" aria-labelledby={`year-${year.year}`}>
+                        <div class="year-heading">
+                            <h2 id={`year-${year.year}`}>{year.year}</h2>
+                            <span>{year.total} 篇</span>
+                        </div>
+                        <div class="calendar-scroll">
+                            <div class="calendar">
+                                <div class="weekdays" aria-hidden="true">
+                                    <span>日</span>
+                                    <span></span>
+                                    <span>二</span>
+                                    <span></span>
+                                    <span>四</span>
+                                    <span></span>
+                                    <span>六</span>
+                                </div>
+                                <div class="calendar-content">
+                                    <div
+                                        class="months"
+                                        style={`grid-template-columns: repeat(${year.weeks}, 11px)`}
+                                        aria-hidden="true"
+                                    >
+                                        {year.months.map((month) => (
+                                            <span style={`grid-column: ${month.column}`}>
+                                                {month.label}
+                                            </span>
+                                        ))}
+                                    </div>
+                                    <div
+                                        class="days"
+                                        style={`grid-template-columns: repeat(${year.weeks}, 11px)`}
+                                    >
+                                        {year.days.map((day) =>
+                                            day.count > 0 ? (
+                                                <a
+                                                    class={`day level-${day.level}`}
+                                                    href={`#date-${day.key}`}
+                                                    style={`grid-column: ${day.column}; grid-row: ${day.row}`}
+                                                    title={`${day.key}：${day.count} 篇`}
+                                                    aria-label={`${day.key}，${day.count} 篇博客`}
+                                                />
+                                            ) : (
+                                                <span
+                                                    class="day level-0"
+                                                    style={`grid-column: ${day.column}; grid-row: ${day.row}`}
+                                                    aria-hidden="true"
+                                                />
+                                            ),
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                ))
+            }
+            <div class="legend" aria-label="更新数量图例">
+                <span>少</span>
+                <i class="day level-0"></i>
+                <i class="day level-1"></i>
+                <i class="day level-2"></i>
+                <i class="day level-3"></i>
+                <i class="day level-4"></i>
+                <span>多</span>
+            </div>
+        </section>
+
+        <section class="archive-list" aria-label="文章列表">
+            {
+                years.map((year) => (
+                    <section class="archive-year">
+                        <h2>{year.year}</h2>
+                        {year.groupedMonths.map((month) => (
+                            <section class="archive-month">
+                                <h3>{month.label}</h3>
+                                {month.days.map((day) => (
+                                    <div class="archive-day" id={`date-${day.key}`}>
+                                        <time datetime={day.key}>{day.key}</time>
+                                        <ul>
+                                            {day.posts.map((post) => (
+                                                <li>
+                                                    <a href={`/blog/${post.id}`}>
+                                                        {post.data.title}
+                                                    </a>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                ))}
+                            </section>
+                        ))}
+                    </section>
+                ))
+            }
+        </section>
+    </main>
+</BaseLayout>
+
+<style lang="scss">
+    .archive-page {
+        max-width: 900px;
+        margin: 24px auto;
+        padding: 0 20px;
+    }
+
+    .intro {
+        color: #666;
+    }
+
+    .year-heading {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+
+        h2 {
+            margin-bottom: 12px;
+        }
+
+        span {
+            color: #777;
+            font-size: 0.9rem;
+        }
+    }
+
+    .calendar-scroll {
+        overflow-x: auto;
+        padding-bottom: 8px;
+    }
+
+    .calendar {
+        display: flex;
+        gap: 8px;
+        width: max-content;
+    }
+
+    .weekdays,
+    .days {
+        display: grid;
+        grid-template-rows: repeat(7, 11px);
+        gap: 3px;
+    }
+
+    .weekdays {
+        margin-top: 18px;
+        color: #777;
+        font-size: 10px;
+        line-height: 11px;
+    }
+
+    .calendar-content {
+        width: max-content;
+    }
+
+    .months {
+        display: grid;
+        gap: 3px;
+        height: 15px;
+        color: #777;
+        font-size: 10px;
+
+        span {
+            white-space: nowrap;
+        }
+    }
+
+    .days {
+        display: grid;
+    }
+
+    .day {
+        display: block;
+        width: 11px;
+        height: 11px;
+        padding: 0;
+        border: 0;
+        border-radius: 2px;
+    }
+
+    a.day:hover,
+    a.day:focus-visible {
+        outline: 2px solid #3c3c43;
+        outline-offset: 1px;
+    }
+
+    .level-0 {
+        background: #eee;
+    }
+
+    .level-1 {
+        background: #f7d8e6;
+    }
+
+    .level-2 {
+        background: #efa9c5;
+    }
+
+    .level-3 {
+        background: #df78a2;
+    }
+
+    .level-4 {
+        background: #bd3f71;
+    }
+
+    .legend {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 4px;
+        color: #777;
+        font-size: 0.8rem;
+    }
+
+    .archive-year {
+        margin-top: 32px;
+    }
+
+    .archive-month {
+        margin: 20px 0;
+
+        h3 {
+            margin: 0 0 8px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid #ffd3f5;
+        }
+    }
+
+    .archive-day {
+        display: grid;
+        grid-template-columns: 100px minmax(0, 1fr);
+        gap: 12px;
+        padding: 6px 0;
+        scroll-margin-top: 16px;
+
+        time {
+            color: #777;
+            white-space: nowrap;
+        }
+
+        ul {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        li + li {
+            margin-top: 4px;
+        }
+    }
+
+    @media (max-width: 600px) {
+        .archive-day {
+            grid-template-columns: 82px minmax(0, 1fr);
+            gap: 8px;
+        }
+    }
+</style>
