@@ -9,15 +9,34 @@ const daily = (await getCollection('daily')).sort(
 ---
 
 <BaseLayout>
-    <div class="daily-container">
-        {daily.map((post) => <DailyCard post={post} />)}
-    </div>
+    <main class="daily-page">
+        <header class="daily-heading">
+            <h1>日常记录</h1>
+        </header>
+        <div class="daily-container">
+            {daily.map((post) => <DailyCard post={post} />)}
+        </div>
+    </main>
 </BaseLayout>
 
 <style lang="scss">
-    .daily-container {
-        max-width: 600px;
+    .daily-page {
+        max-width: 760px;
+        margin: 24px auto 40px;
         padding: 0 20px;
-        margin: 0 auto;
+    }
+
+    .daily-heading {
+        padding-bottom: 18px;
+        border-bottom: 1px solid #ffd3f5;
+
+        h1 {
+            margin: 0;
+            font-size: 2rem;
+        }
+    }
+
+    .daily-container {
+        margin-top: 16px;
     }
 </style>
