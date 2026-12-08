@@ -45,9 +45,12 @@ export const getStaticPaths = (async () => {
 const { notes, currentNote } = Astro.props;
 
 const rendered = currentNote ? await render(currentNote) : null;
+const pageTitle = Astro.params.slug
+    ? `${currentNote?.data.title ?? '笔记'} | yoshino-nya`
+    : '笔记 | yoshino-nya';
 ---
 
-<BaseLayout class="notes-layout">
+<BaseLayout title={pageTitle} class="notes-layout">
     <div class="notes-container">
         <NotesSidebar
             notes={notes}
