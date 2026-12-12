@@ -24,8 +24,8 @@ const tocHeadings = headings.filter(({ depth }) => depth > 1);
         {tocHeadings.length > 0 && (
             <details class="mobile-toc">
                 <summary>
-                    <span class="mobile-toc-title">{post.data.title}</span>
-                    <span class="mobile-toc-label">目录</span>
+                    <span class="mobile-toc-icon" aria-hidden="true">☰</span>
+                    <span class="mobile-toc-title">目录</span>
                 </summary>
                 <nav aria-label="文章目录">
                     <ul>
@@ -71,12 +71,12 @@ const tocHeadings = headings.filter(({ depth }) => depth > 1);
             const tocLinks = Array.from(document.querySelectorAll('.article-toc a'));
             const sectionIds = tocLinks
                 .map((link) => link.getAttribute('href')?.slice(1))
-                .filter((id): id is string => Boolean(id));
+                .filter((id) => Boolean(id));
             const sections = sectionIds
                 .map((id) => document.getElementById(id))
-                .filter((section): section is HTMLElement => Boolean(section));
+                .filter((section) => Boolean(section));
 
-            const setActive = (id: string) => {
+            const setActive = (id) => {
                 tocLinks.forEach((link) => {
                     link.classList.toggle(
                         'active',
@@ -104,6 +104,21 @@ const tocHeadings = headings.filter(({ depth }) => depth > 1);
                     if (menu) menu.open = false;
                 });
             });
+
+            const mobileMenu = document.querySelector('.mobile-toc');
+            const updateMobileMenu = () => {
+                if (!mobileMenu) return;
+                const shouldShow = window.scrollY > 160;
+                mobileMenu.classList.toggle('visible', shouldShow);
+                if (!shouldShow && mobileMenu instanceof HTMLDetailsElement) {
+                    mobileMenu.open = false;
+                }
+            };
+            window.addEventListener('scroll', updateMobileMenu, { passive: true });
+            window.addEventListener('resize', updateMobileMenu);
+            window.addEventListener('touchmove', updateMobileMenu, { passive: true });
+            window.setInterval(updateMobileMenu, 200);
+            updateMobileMenu();
         </script>
     )}
 </BaseLayout>
