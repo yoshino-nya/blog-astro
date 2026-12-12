@@ -45,12 +45,44 @@ export const getStaticPaths = (async () => {
 const { notes, currentNote } = Astro.props;
 
 const rendered = currentNote ? await render(currentNote) : null;
+const tocHeadings = rendered
+    ? rendered.headings.filter(({ depth }) => depth >= 2 && depth <= 4)
+    : [];
 const pageTitle = Astro.params.slug
     ? `${currentNote?.data.title ?? '笔记'} | yoshino-nya`
     : '笔记 | yoshino-nya';
 ---
 
 <BaseLayout title={pageTitle} class="notes-layout">
+    {rendered && tocHeadings.length > 0 && (
+        <details class="notes-mobile-toc">
+            <summary>
+                <span>{currentNote!.data.title}</span>
+                <span class="mobile-toc-arrow" aria-hidden="true">目录</span>
+            </summary>
+            <nav aria-label="笔记目录">
+                <ul>
+                    <li class="mobile-nav-heading">笔记</li>
+                    {notes.map((note) => (
+                        <li>
+                            <a
+                                href={`/notes/${note.id}`}
+                                class:list={[{ active: note.id === currentNote!.id }]}
+                            >
+                                {note.title}
+                            </a>
+                        </li>
+                    ))}
+                    <li class="mobile-nav-heading">本页目录</li>
+                    {tocHeadings.map((heading) => (
+                        <li class={`depth-${heading.depth}`}>
+                            <a href={`#${heading.slug}`}>{heading.text}</a>
+                        </li>
+                    ))}
+                </ul>
+            </nav>
+        </details>
+    )}
     <div class="notes-container">
         <NotesSidebar
             notes={notes}
@@ -58,10 +90,16 @@ const pageTitle = Astro.params.slug
         />
         <main class="notes-content">
             {rendered ? (
-                <article>
-                    <h1>{currentNote!.data.title}</h1>
-                    <p>{formatDateTime(currentNote!.data.date)}</p>
-                    <rendered.Content />
+                <article class="notes-article">
+                    <header class="notes-header">
+                        <h1>{currentNote!.data.title}</h1>
+                        <time datetime={currentNote!.data.date.toISOString()}>
+                            {formatDateTime(currentNote!.data.date)}
+                        </time>
+                    </header>
+                    <div class="notes-body">
+                        <rendered.Content />
+                    </div>
                 </article>
             ) : (
                 <div class="empty">
@@ -69,25 +107,72 @@ const pageTitle = Astro.params.slug
                 </div>
             )}
         </main>
+        {rendered && tocHeadings.length > 0 && (
+            <aside class="notes-toc" aria-label="本页目录">
+                <p>本页目录</p>
+                <nav>
+                    <ul>
+                        {tocHeadings.map((heading) => (
+                            <li class={`depth-${heading.depth}`}>
+                                <a href={`#${heading.slug}`}>{heading.text}</a>
+                            </li>
+                        ))}
+                    </ul>
+                </nav>
+            </aside>
+        )}
     </div>
+    {tocHeadings.length > 0 && (
+        <script>
+            const mobileMenu = document.querySelector('.notes-mobile-toc');
+            document.querySelectorAll('.notes-mobile-toc a').forEach((link) => {
+                link.addEventListener('click', () => {
+                    if (mobileMenu instanceof HTMLDetailsElement) {
+                        mobileMenu.open = false;
+                    }
+                });
+            });
+
+            const tocLinks = Array.from(document.querySelectorAll('.notes-toc a'));
+            const sections = tocLinks
+                .map((link) => document.getElementById(link.getAttribute('href')?.slice(1) ?? ''))
+                .filter((section) => Boolean(section));
+
+            if (sections.length > 0) {
+                const observer = new IntersectionObserver(
+                    (entries) => {
+                        const visible = entries
+                            .filter((entry) => entry.isIntersecting)
+                            .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+                        if (!visible[0]?.target.id) return;
+                        tocLinks.forEach((link) => {
+                            link.classList.toggle(
+                                'active',
+                                link.getAttribute('href') === `#${visible[0].target.id}`,
+                            );
+                        });
+                    },
+                    { rootMargin: '-12% 0px -72% 0px', threshold: 0 },
+                );
+                sections.forEach((section) => section && observer.observe(section));
+            }
+        </script>
+    )}
 </BaseLayout>
 
 <style lang="scss">
     .notes-container {
-        display: flex;
-        max-width: 960px;
+        display: grid;
+        grid-template-columns: 230px minmax(0, 720px) 180px;
+        gap: 28px;
+        max-width: 1180px;
         margin: 0 auto;
+        padding: 0 24px;
         min-height: calc(100vh - 160px);
     }
 
     .notes-content {
-        flex: 1;
-        padding: 20px 30px;
         min-width: 0;
-
-        article {
-            max-width: 720px;
-        }
 
         .empty {
             display: flex;
@@ -98,14 +183,236 @@ const pageTitle = Astro.params.slug
         }
     }
 
+    .notes-article {
+        max-width: 720px;
+        padding: 20px 0 40px;
+        font-size: 16px;
+        line-height: 1.85;
+
+        .notes-header {
+            margin-bottom: 28px;
+            padding-bottom: 18px;
+            border-bottom: 1px solid #eee;
+
+            h1 {
+                margin: 0 0 10px;
+                font-size: clamp(1.8rem, 4vw, 2.5rem);
+                line-height: 1.25;
+            }
+
+            time {
+                color: #999;
+                font-size: 14px;
+            }
+        }
+
+        .notes-body {
+            h2,
+            h3,
+            h4 {
+                scroll-margin-top: 24px;
+            }
+
+            h2 {
+                margin: 2em 0 0.75em;
+                padding-bottom: 0.35em;
+                border-bottom: 1px solid #eee;
+                font-size: 1.45rem;
+            }
+
+            h3 {
+                margin: 1.7em 0 0.65em;
+                font-size: 1.18rem;
+            }
+
+            p {
+                margin: 1em 0;
+            }
+
+            img {
+                display: block;
+                max-width: 100%;
+                height: auto;
+                margin: 1.5em auto;
+                border-radius: 6px;
+            }
+
+            pre,
+            table {
+                max-width: 100%;
+                overflow-x: auto;
+            }
+        }
+    }
+
+    .notes-toc {
+        position: sticky;
+        top: 24px;
+        align-self: start;
+        max-height: calc(100vh - 48px);
+        margin-top: 20px;
+        padding-left: 14px;
+        border-left: 1px solid #eee;
+        overflow-y: auto;
+
+        p {
+            margin: 0 0 8px;
+            color: #777;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        ul {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        li {
+            margin: 4px 0;
+        }
+
+        .mobile-nav-heading {
+            margin-top: 8px;
+            color: #999;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        a.active {
+            color: #3451b2;
+            font-weight: 600;
+        }
+
+        .depth-3 {
+            padding-left: 10px;
+        }
+
+        .depth-4 {
+            padding-left: 20px;
+        }
+
+        a {
+            color: #777;
+            font-size: 13px;
+            line-height: 1.5;
+            text-decoration: none;
+
+            &:hover,
+            &.active {
+                color: #3451b2;
+            }
+        }
+    }
+
+    .notes-mobile-toc {
+        display: none;
+    }
+
+    @media (max-width: 1120px) {
+        .notes-container {
+            grid-template-columns: 220px minmax(0, 720px);
+            max-width: 980px;
+        }
+
+        .notes-toc {
+            display: none;
+        }
+    }
+
     @media (max-width: 768px) {
         .notes-container {
-            flex-direction: column;
+            display: block;
+            max-width: 720px;
+            padding: 0 16px;
             min-height: auto;
         }
 
         .notes-content {
-            padding: 16px;
+            width: 100%;
+        }
+
+        .notes-article {
+            padding-top: 16px;
+
+            .notes-header {
+                h1 {
+                    font-size: 1.75rem;
+                }
+            }
+        }
+
+        .notes-mobile-toc {
+            position: sticky;
+            z-index: 50;
+            top: 0;
+            display: block;
+            margin: 0;
+            border-bottom: 1px solid #eee;
+            background: rgb(255 255 255 / 96%);
+            backdrop-filter: blur(12px);
+
+            summary {
+                min-height: 44px;
+                padding: 10px 16px;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                list-style: none;
+                cursor: pointer;
+                font-size: 14px;
+
+                &::-webkit-details-marker {
+                    display: none;
+                }
+
+                span:first-child {
+                    min-width: 0;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+            }
+
+            .mobile-toc-arrow {
+                flex-shrink: 0;
+                color: #3451b2;
+                font-size: 12px;
+            }
+
+            nav {
+                max-height: 50vh;
+                overflow-y: auto;
+                border-top: 1px solid #eee;
+                background: #fff;
+            }
+
+            ul {
+                margin: 0;
+                padding: 8px 16px 12px;
+                list-style: none;
+            }
+
+            li {
+                margin: 4px 0;
+            }
+
+            .depth-3 {
+                padding-left: 10px;
+            }
+
+            .depth-4 {
+                padding-left: 20px;
+            }
+
+            a {
+                display: block;
+                padding: 5px 0;
+                color: #555;
+                font-size: 14px;
+                text-decoration: none;
+            }
         }
     }
 </style>

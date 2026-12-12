@@ -13,35 +13,86 @@ interface Props {
 }
 
 const { notes, currentId } = Astro.props;
+
+const folders = new Map<string, Note[]>();
+const rootNotes: Note[] = [];
+
+for (const note of notes) {
+    const separator = note.id.indexOf('/');
+    if (separator === -1) {
+        rootNotes.push(note);
+        continue;
+    }
+
+    const folder = note.id.slice(0, separator);
+    const entries = folders.get(folder) ?? [];
+    entries.push(note);
+    folders.set(folder, entries);
+}
+
+const folderEntries = Array.from(folders.entries()).sort(([a], [b]) =>
+    a.localeCompare(b, 'zh-CN'),
+);
 ---
 
 <aside class="sidebar">
+    <p class="sidebar-title">笔记目录</p>
     <nav>
         <ul>
-            {
-                notes.map((note) => (
-                    <li>
-                        <a
-                            href={`/notes/${note.id}`}
-                            class:list={[{ active: note.id === currentId }]}
-                        >
-                            {note.title}
-                        </a>
-                        <span class="date">{formateDate(note.date)}</span>
-                    </li>
-                ))
-            }
+            {rootNotes.map((note) => (
+                <li>
+                    <a
+                        href={`/notes/${note.id}`}
+                        class:list={[{ active: note.id === currentId }]}
+                    >
+                        {note.title}
+                    </a>
+                </li>
+            ))}
+            {folderEntries.map(([folder, entries]) => (
+                <li class="folder">
+                    <details open={entries.some((note) => note.id === currentId)}>
+                        <summary>{folder}</summary>
+                        <ul>
+                            {entries.map((note) => (
+                                <li>
+                                    <a
+                                        href={`/notes/${note.id}`}
+                                        class:list={[{ active: note.id === currentId }]}
+                                    >
+                                        {note.title}
+                                    </a>
+                                    <span class="date">{formateDate(note.date)}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </details>
+                </li>
+            ))}
         </ul>
     </nav>
 </aside>
 
 <style lang="scss">
     .sidebar {
-        width: 220px;
+        position: sticky;
+        top: 20px;
+        width: 230px;
         flex-shrink: 0;
-        border-right: 1px solid #ffd3f5;
-        padding: 20px 0;
+        height: calc(100vh - 86px);
+        padding: 20px 16px 20px 0;
         overflow-y: auto;
+        border-right: 1px solid #eee;
+
+        .sidebar-title {
+            margin: 0 0 10px;
+            padding: 0 12px;
+            color: #999;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
 
         nav ul {
             list-style: none;
@@ -53,29 +104,59 @@ const { notes, currentId } = Astro.props;
             padding: 0;
         }
 
+        summary {
+            padding: 7px 12px;
+            color: #555;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            list-style: none;
+
+            &::-webkit-details-marker {
+                display: none;
+            }
+
+            &::before {
+                content: '›';
+                display: inline-block;
+                margin-right: 6px;
+                color: #999;
+                transition: transform 0.15s;
+            }
+        }
+
+        details[open] summary::before {
+            transform: rotate(90deg);
+        }
+
+        details ul {
+            margin: 2px 0 8px;
+        }
+
         a {
             display: block;
-            padding: 8px 20px;
+            margin: 2px 0;
+            padding: 7px 12px 7px 24px;
             color: #3c3c43;
             text-decoration: none;
             font-size: 14px;
-            border-left: 3px solid transparent;
+            border-radius: 6px;
             transition: all 0.15s;
 
             &:hover {
-                background: #fff5f9;
+                background: #f7f7fa;
             }
 
             &.active {
-                border-left-color: #ffd3f5;
-                background: #fff5f9;
+                color: #3451b2;
+                background: #eef2ff;
                 font-weight: 600;
             }
         }
 
         .date {
             display: block;
-            padding: 0 20px 8px 23px;
+            padding: 0 12px 6px 24px;
             font-size: 12px;
             color: #999;
         }
@@ -83,39 +164,7 @@ const { notes, currentId } = Astro.props;
 
     @media (max-width: 768px) {
         .sidebar {
-            width: 100%;
-            border-right: none;
-            border-bottom: 1px solid #ffd3f5;
-            padding: 10px 0;
-            overflow-x: auto;
-            overflow-y: hidden;
-
-            nav ul {
-                display: flex;
-                gap: 4px;
-                padding: 0 16px;
-            }
-
-            li {
-                flex-shrink: 0;
-            }
-
-            a {
-                padding: 6px 14px;
-                border-left: none;
-                border-radius: 6px;
-                white-space: nowrap;
-                font-size: 13px;
-
-                &.active {
-                    border-left: none;
-                    background: #ffd3f5;
-                }
-            }
-
-            .date {
-                display: none;
-            }
+            display: none;
         }
     }
 </style>
